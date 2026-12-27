@@ -1,0 +1,109 @@
+<div class="page-container animate-fade">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Collect Payment</h1>
+      <p class="page-subtitle">Order #{{ orderId }}</p>
+    </div>
+    <a [routerLink]="['/orders', orderId]" class="btn btn-ghost">← Back to Order</a>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-overlay" style="padding:3rem"><span class="spinner"></span></div>
+  } @else {
+    @if (order(); as o) {
+      <div class="pay-wrap">
+
+        <div class="card" style="margin-bottom:1.25rem">
+          <div class="card-body pay-summary">
+            <div>
+              <div class="ps-label">Table</div>
+              <div class="ps-value">{{ o.tableNumber || '—' }}</div>
+            </div>
+            <div>
+              <div class="ps-label">Customer</div>
+              <div class="ps-value">{{ o.customerName || 'Guest' }}</div>
+            </div>
+            <div>
+              <div class="ps-label">Amount Due</div>
+              <div class="ps-value ps-amount">₹{{ o.totalAmount | number:'1.2-2' }}</div>
+            </div>
+          </div>
+        </div>
+
+        @if (paid()) {
+          <div class="card">
+            <div class="card-body pay-center">
+              <div class="pay-success-icon">✓</div>
+              <h2 style="margin:0.75rem 0 0.25rem">Payment Received</h2>
+              <p style="color:var(--text-muted, #777)">Order #{{ orderId }} is now marked as PAID.</p>
+              <a routerLink="/orders" class="btn btn-primary" style="margin-top:1rem">Back to Orders</a>
+            </div>
+          </div>
+        } @else if (!qr()) {
+          <div class="card">
+            <div class="card-body pay-center">
+              @if (error()) {
+                <div class="pay-error">{{ error() }}</div>
+                <button class="btn btn-primary" style="margin-top:1rem" (click)="retry()" [disabled]="working()">
+                  @if (working()) { <span class="spinner"></span> }
+                  Try Again
+                </button>
+              } @else if (o.status === 'BILLED') {
+                <p>Preparing payment QR…</p>
+                <span class="spinner"></span>
+              } @else {
+                <p>This order has not been billed yet. Generate the bill to get the payment QR.</p>
+                <button class="btn btn-primary" (click)="generateBillAndQr()" [disabled]="working()">
+                  @if (working()) { <span class="spinner"></span> }
+                  Generate Bill &amp; Show QR
+                </button>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="card">
+            <div class="card-body pay-center">
+
+              @if (error()) {
+                <div class="pay-error" style="margin-bottom:1rem">{{ error() }}</div>
+              }
+
+              @if (expired()) {
+                <div class="qr-box qr-expired">
+                  <img [src]="qr()!.qrImage" alt="Expired payment QR" />
+                  <div class="qr-expired-label">QR expired</div>
+                </div>
+                <button class="btn btn-primary" style="margin-top:1rem" (click)="generateQr()" [disabled]="working()">
+                  @if (working()) { <span class="spinner"></span> }
+                  Generate New QR
+                </button>
+              } @else {
+                <div class="qr-box">
+                  <img [src]="qr()!.qrImage" alt="Payment QR code" />
+                </div>
+                <div class="pay-amount">₹{{ qr()!.amount | number:'1.2-2' }}</div>
+                <p class="pay-hint">Scan with your phone camera, then pay with UPI, card or net banking.</p>
+                <div class="pay-wait"><span class="spinner"></span> Waiting for payment…</div>
+                <div class="pay-timer">Expires in {{ countdown() }}</div>
+                @if (qr()!.paymentUrl) {
+                  <a [href]="qr()!.paymentUrl" target="_blank" rel="noopener" class="btn btn-ghost" style="margin-top:0.75rem">
+                    Open payment page
+                  </a>
+                }
+                <p class="pay-test">Test mode: choose UPI and enter <code>success&#64;razorpay</code>.</p>
+              }
+
+            </div>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="card pay-wrap">
+        <div class="card-body pay-center">
+          <div class="pay-error">{{ error() || 'Order not found.' }}</div>
+          <button class="btn btn-primary" style="margin-top:1rem" (click)="load()">Reload</button>
+        </div>
+      </div>
+    }
+  }
+</div>

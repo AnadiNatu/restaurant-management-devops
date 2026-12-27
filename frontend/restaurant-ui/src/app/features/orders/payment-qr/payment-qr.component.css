@@ -1,0 +1,27 @@
+.pay-wrap { max-width: 520px; margin: 0 auto; }
+
+.pay-summary { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.ps-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; color: #888; }
+.ps-value { font-weight: 600; margin-top: 2px; }
+.ps-amount { font-size: 1.25rem; color: #e53935; }
+
+.pay-center { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1.5rem; }
+
+.qr-box { position: relative; padding: 12px; background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; }
+.qr-box img { display: block; width: 260px; height: 260px; }
+.qr-expired img { opacity: 0.15; }
+.qr-expired-label {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 1.1rem; color: #c62828;
+}
+
+.pay-amount { font-size: 1.6rem; font-weight: 700; margin-top: 1rem; }
+.pay-hint { color: #777; font-size: 0.875rem; margin: 0.25rem 0 0.75rem; }
+.pay-wait { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+.pay-timer { margin-top: 0.35rem; font-size: 0.8rem; color: #888; }
+.pay-test { margin-top: 1rem; font-size: 0.75rem; color: #999; }
+
+.pay-success-icon {
+  width: 72px; height: 72px; border-radius: 50%; background: #2e7d32; color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 2.25rem;
+}

@@ -6,7 +6,8 @@ import { OrderService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 
-const STATUS_LIST: OrderStatus[] = ['PENDING','CONFIRMED','PREPARING','READY','SERVED','BILLED','CANCELLED'];
+// const STATUS_LIST: OrderStatus[] = ['PENDING','CONFIRMED','PREPARING','READY','SERVED','BILLED','CANCELLED'];
+const STATUS_LIST: OrderStatus[] = ['PENDING','CONFIRMED','PREPARING','READY','SERVED','BILLED','PAID','CANCELLED'];
 
 @Component({
   selector: 'app-order-list',
@@ -16,16 +17,16 @@ const STATUS_LIST: OrderStatus[] = ['PENDING','CONFIRMED','PREPARING','READY','S
   styleUrl: './order-list.component.css'
 })
 export class OrderListComponent implements OnInit{
-  readonly auth = inject(AuthService);
+ readonly auth = inject(AuthService);
   private orderSvc = inject(OrderService);
   private toast    = inject(ToastService);
- 
-  statuses = STATUS_LIST;
-  loading     = signal(true);
-  orders      = signal<OrderResponse[]>([]);
+
+  statuses     = STATUS_LIST;
+  loading      = signal(true);
+  orders       = signal<OrderResponse[]>([]);
   statusFilter = signal<string>('');
   searchQuery  = signal('');
- 
+
   filtered = computed(() => {
     let list = this.orders();
     if (this.statusFilter()) list = list.filter(o => o.status === this.statusFilter());
@@ -37,15 +38,19 @@ export class OrderListComponent implements OnInit{
     );
     return list;
   });
- 
+
   countByStatus(s: OrderStatus): number {
     return this.orders().filter(o => o.status === s).length;
   }
- 
+
   canCancel(order: OrderResponse): boolean {
-    return order.status !== 'CANCELLED' && order.status !== 'BILLED';
+    return order.status !== 'CANCELLED' && order.status !== 'BILLED' && order.status !== 'PAID';
   }
- 
+
+  canPay(order: OrderResponse): boolean {
+    return order.status === 'BILLED';
+  }
+
   ngOnInit(): void {
     const obs$ = this.auth.isAdmin() ? this.orderSvc.getAll() : this.orderSvc.getMyOrders();
     obs$.subscribe({
@@ -53,7 +58,7 @@ export class OrderListComponent implements OnInit{
       error: ()     => this.loading.set(false)
     });
   }
- 
+
   cancelOrder(order: OrderResponse): void {
     if (!confirm(`Cancel order #${order.id}?`)) return;
     this.orderSvc.cancel(order.id).subscribe({
