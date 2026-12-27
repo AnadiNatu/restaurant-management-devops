@@ -43,10 +43,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public OrderDto.Response create(
-            OrderDto.CreateRequest request,
-            String handledBy
-    ) {
+    public OrderDto.Response create(OrderDto.CreateRequest request, String handledBy) {
         Order order = new Order();
         order.setHandledBy(handledBy);
         order.setTableNumber(request.getTableNumber());
@@ -72,27 +69,17 @@ public class OrderServiceImpl implements OrderService {
         List<OrderItem> items = request.getItems().stream()
                 .map(req -> {
                     MenuItem menuItem = menuItemPort.findById(req.getMenuItemId())
-                            .orElseThrow(() ->
-                                    new ResourceNotFoundException(
-                                            "MenuItem",
-                                            "id",
-                                            req.getMenuItemId()
-                                    )
-                            );
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    "MenuItem", "id", req.getMenuItemId()));
 
                     if (!Boolean.TRUE.equals(menuItem.getIsAvailable())) {
-                        throw new InvalidOperationException(
-                                "createOrder",
-                                "Menu item '" + menuItem.getName()
-                                        + "' is not available"
-                        );
+                        throw new InvalidOperationException("createOrder",
+                                "Menu item '" + menuItem.getName() + "' is not available");
                     }
 
                     if (req.getQuantity() <= 0) {
-                        throw new InvalidOperationException(
-                                "createOrder",
-                                "Item quantity must be greater than zero"
-                        );
+                        throw new InvalidOperationException("createOrder",
+                                "Item quantity must be greater than zero");
                     }
 
                     BigDecimal taxRate = menuItem.getTaxRate() != null
@@ -100,25 +87,14 @@ public class OrderServiceImpl implements OrderService {
                             : taxProperties.getDefaultRate();
 
                     if (taxRate == null || taxRate.signum() < 0) {
-                        throw new InvalidOperationException(
-                                "createOrder",
-                                "Tax rate must be configured and non-negative"
-                        );
+                        throw new InvalidOperationException("createOrder",
+                                "Tax rate must be configured and non-negative");
                     }
 
                     BigDecimal unitPrice = menuItem.getPrice();
                     if (unitPrice == null || unitPrice.signum() < 0) {
-                        throw new InvalidOperationException(
-                                "createOrder",
-                                "Menu item price must be non-negative"
-                        );
-                    }
-
-                    if (taxRate.signum() < 0) {
-                        throw new InvalidOperationException(
-                                "createOrder",
-                                "Tax rate must be non-negative"
-                        );
+                        throw new InvalidOperationException("createOrder",
+                                "Menu item price must be non-negative");
                     }
 
                     BigDecimal lineSubtotal = unitPrice
@@ -132,16 +108,12 @@ public class OrderServiceImpl implements OrderService {
                     item.setUnitPrice(unitPrice);
                     item.setTaxRate(taxRate);
                     item.setSubtotal(lineSubtotal);
-
                     return item;
                 })
                 .collect(Collectors.toList());
 
         if (items.isEmpty()) {
-            throw new InvalidOperationException(
-                    "createOrder",
-                    "An order must contain at least one item"
-            );
+            throw new InvalidOperationException("createOrder", "An order must contain at least one item");
         }
 
         order.setItems(items);
@@ -164,7 +136,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // Allocate the order-level discount across items proportionally.
-        // Assign any rounding remainder to the final item.
+        // The final item absorbs any rounding remainder.
         BigDecimal remainingDiscount = discount;
         BigDecimal remainingSubtotal = subtotal;
 
@@ -187,44 +159,20 @@ public class OrderServiceImpl implements OrderService {
                 lineDiscount = discount
                         .multiply(lineSubtotal)
                         .divide(subtotal, 2, RoundingMode.HALF_UP);
-
-                // Prevent rounding from allocating more than remains.
                 lineDiscount = lineDiscount.min(remainingDiscount);
             }
 
             remainingDiscount = remainingDiscount.subtract(lineDiscount);
             remainingSubtotal = remainingSubtotal.subtract(lineSubtotal);
 
-            BigDecimal lineTaxable = lineSubtotal.subtract(lineDiscount)
-                    .setScale(2, RoundingMode.HALF_UP);
-
-//            BigDecimal lineTax = lineTaxable
-//                    .multiply(item.getTaxRate())
-//                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-//
-//            // SAME-STATE SUPPLY ASSUMPTION:
-//            // Split each line's GST into CGST and SGST.
-//            // Assign rounding remainder to SGST.
-//            BigDecimal lineCgst = lineTax
-//                    .divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
-//            BigDecimal lineSgst = lineTax.subtract(lineCgst);
-
+            // SAME-STATE SUPPLY ASSUMPTION: CGST + SGST (intra-state)
             RestaurantTaxCalculator.TaxBreakdown breakdown =
                     taxCalculator.calculate(lineSubtotal, lineDiscount, item.getTaxRate(), true);
 
-            BigDecimal lineTax = breakdown.getTotalTax();
-            BigDecimal lineCgst = breakdown.getCgst();
-            BigDecimal lineSgst = breakdown.getSgst();
-            BigDecimal lineIgst = breakdown.getIgst();
-
-            taxAmount = taxAmount.add(lineTax);
-            cgstAmount = cgstAmount.add(lineCgst);
-            sgstAmount = sgstAmount.add(lineSgst);
-            igstAmount = igstAmount.add(lineIgst);
-
-//            cgstAmount = cgstAmount.add(lineCgst);
-//            sgstAmount = sgstAmount.add(lineSgst);
-//            taxAmount = taxAmount.add(lineTax);
+            taxAmount = taxAmount.add(breakdown.getTotalTax());
+            cgstAmount = cgstAmount.add(breakdown.getCgst());
+            sgstAmount = sgstAmount.add(breakdown.getSgst());
+            igstAmount = igstAmount.add(breakdown.getIgst());
         }
 
         taxAmount = taxAmount.setScale(2, RoundingMode.HALF_UP);
@@ -232,16 +180,13 @@ public class OrderServiceImpl implements OrderService {
         sgstAmount = sgstAmount.setScale(2, RoundingMode.HALF_UP);
         igstAmount = igstAmount.setScale(2, RoundingMode.HALF_UP);
 
-        // Reconcile the stored tax and its components.
         BigDecimal componentTotal = cgstAmount
                 .add(sgstAmount)
                 .add(igstAmount)
                 .setScale(2, RoundingMode.HALF_UP);
 
         if (componentTotal.compareTo(taxAmount) != 0) {
-            throw new IllegalStateException(
-                    "GST components do not match the calculated tax"
-            );
+            throw new IllegalStateException("GST components do not match the calculated tax");
         }
 
         BigDecimal total = subtotal
@@ -255,11 +200,11 @@ public class OrderServiceImpl implements OrderService {
         order.setCgstAmount(cgstAmount);
         order.setSgstAmount(sgstAmount);
         order.setIgstAmount(igstAmount);
-        order.setTotalAmount(subtotal.subtract(discount).add(taxAmount).setScale(2, RoundingMode.HALF_UP));
+        order.setTotalAmount(total);
 
         Order saved = orderPort.save(order);
 
-        log.info("[ORDER] Created | id={} | subtotal={} | discount={} " + "| tax={} | CGST={} | SGST={} | IGST={} " + "| total={} | by={}",
+        log.info("[ORDER] Created | id={} | subtotal={} | discount={} | tax={} | CGST={} | SGST={} | IGST={} | total={} | by={}",
                 saved.getId(),
                 saved.getSubtotal(),
                 saved.getDiscountAmount(),
@@ -273,7 +218,6 @@ public class OrderServiceImpl implements OrderService {
         return toResponse(saved);
     }
 
-
     @Override
     @Transactional
     public OrderDto.Response updateStatus(Long id, OrderDto.UpdateStatusRequest request, String updatedBy) {
@@ -284,6 +228,15 @@ public class OrderServiceImpl implements OrderService {
             throw new InvalidOperationException("updateStatus", "Cannot update a cancelled order");
         }
 
+        if (order.getStatus() == OrderStatus.PAID) {
+            throw new InvalidOperationException("updateStatus", "Cannot update a paid order");
+        }
+
+        // Manual PAID (e.g. cash settlement) is only allowed once the order is billed.
+        if (request.getStatus() == OrderStatus.PAID && order.getStatus() != OrderStatus.BILLED) {
+            throw new InvalidOperationException("updateStatus", "Only a billed order can be marked as paid");
+        }
+
         order.setStatus(request.getStatus());
         if (request.getNotes() != null) order.setNotes(request.getNotes());
 
@@ -291,6 +244,7 @@ public class OrderServiceImpl implements OrderService {
         log.info("[ORDER] Status updated | id={} | status={} | by={}", id, request.getStatus(), updatedBy);
         return toResponse(saved);
     }
+
 
     @Override
     @Transactional(readOnly = true)
@@ -328,6 +282,14 @@ public class OrderServiceImpl implements OrderService {
     public OrderDto.BillResponse generateBill(Long id, String actorEmail) {
         Order order = orderPort.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order", "id", id));
+
+        if (order.getStatus() == OrderStatus.PAID) {
+            throw new InvalidOperationException("generateBill", "Order is already paid");
+        }
+
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new InvalidOperationException("generateBill", "Cannot bill a cancelled order");
+        }
 
         order.setStatus(OrderStatus.BILLED);
         orderPort.save(order);

@@ -31,7 +31,6 @@ public class ReportServiceImpl implements ReportService {
     private final MenuItemPort menuItemPort;
     private final UserPort userPort;
     private final RevenueReportPdfGenerator pdfGenerator;
-
     @Override
     @Transactional(readOnly = true)
     public ReportDto.RevenueSummary getWeeklyRevenue() {
@@ -81,10 +80,7 @@ public class ReportServiceImpl implements ReportService {
         LocalDateTime startOfToday = LocalDateTime.now().withHour(0).withMinute(0).withSecond(0);
         LocalDateTime now = LocalDateTime.now();
 
-//        BigDecimal todayRevenue = orderPort.getTotalRevenueBetween(startOfToday, now);
-//        long todayOrders = orderPort.findBetween(startOfToday, now).size();
-
-        ReportDto.RevenueSummary todaySummary = buildRevenueSummary(startOfToday,now, "TODAY");
+        ReportDto.RevenueSummary todaySummary = buildRevenueSummary(startOfToday, now, "TODAY");
         BigDecimal todayRevenue = todaySummary.getTotalInvoiceValue();
         long todayOrders = todaySummary.getTotalOrders();
 
@@ -110,7 +106,6 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional(readOnly = true)
     public byte[] generateWeeklyRevenuePdf() {
-
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDateTime from = monday.atStartOfDay();
@@ -123,7 +118,6 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional(readOnly = true)
     public byte[] generateMonthlyRevenuePdf() {
-
         ZoneId zone = ZoneId.of("Asia/Kolkata");
 
         LocalDate today = LocalDate.now(zone);
@@ -131,14 +125,12 @@ public class ReportServiceImpl implements ReportService {
         LocalDateTime to = LocalDateTime.now(zone);
 
         ReportDto.RevenueSummary report = buildRevenueSummary(from, to, "MONTHLY");
-
         return pdfGenerator.generate(report);
     }
 
     @Override
     @Transactional(readOnly = true)
     public byte[] generateRevenuePdf(LocalDateTime from, LocalDateTime to) {
-
         if (from == null || to == null) {
             throw new IllegalArgumentException("Both from and to dates are required");
         }
@@ -151,32 +143,11 @@ public class ReportServiceImpl implements ReportService {
         return pdfGenerator.generate(report);
     }
 
-
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-//    private ReportDto.RevenueSummary buildRevenueSummary(LocalDateTime from, LocalDateTime to, String period) {
-//        BigDecimal revenue = orderPort.getTotalRevenueBetween(from, to);
-//        List<?> orders = orderPort.findBetween(from, to);
-//
-//        ReportDto.RevenueSummary summary = new ReportDto.RevenueSummary();
-//        summary.setTotalRevenue(revenue != null ? revenue : BigDecimal.ZERO);
-//        summary.setTotalOrders((long) orders.size());
-//        summary.setFrom(from);
-//        summary.setTo(to);
-//        summary.setPeriod(period);
-//        return summary;
-//    }
-
-
-    private ReportDto.RevenueSummary buildRevenueSummary(
-            LocalDateTime from,
-            LocalDateTime to,
-            String period
-    ) {
+    private ReportDto.RevenueSummary buildRevenueSummary(LocalDateTime from, LocalDateTime to, String period) {
         if (from == null || to == null || !from.isBefore(to)) {
-            throw new IllegalArgumentException(
-                    "A valid reporting period is required"
-            );
+            throw new IllegalArgumentException("A valid reporting period is required");
         }
 
         List<Order> orders = orderPort.findBetween(from, to);
@@ -195,8 +166,8 @@ public class ReportServiceImpl implements ReportService {
         long missingGstBreakdownOrders = 0;
 
         for (Order order : orders) {
-            // Only billed orders are counted as sales.
-            if (order.getStatus() != OrderStatus.BILLED) {
+            // Billed and paid orders both count as sales.
+            if (order.getStatus() != OrderStatus.BILLED && order.getStatus() != OrderStatus.PAID) {
                 continue;
             }
 
@@ -216,15 +187,11 @@ public class ReportServiceImpl implements ReportService {
                     || cgst.signum() < 0
                     || sgst.signum() < 0
                     || igst.signum() < 0) {
-                throw new IllegalStateException(
-                        "Negative financial amount for order " + order.getId()
-                );
+                throw new IllegalStateException("Negative financial amount for order " + order.getId());
             }
 
             if (discount.compareTo(subtotal) > 0) {
-                throw new IllegalStateException(
-                        "Discount exceeds subtotal for order " + order.getId()
-                );
+                throw new IllegalStateException("Discount exceeds subtotal for order " + order.getId());
             }
 
             BigDecimal taxable = money(subtotal.subtract(discount));
@@ -232,13 +199,9 @@ public class ReportServiceImpl implements ReportService {
 
             if (expectedTotal.compareTo(total) != 0) {
                 throw new IllegalStateException(
-                        "Financial totals do not reconcile for order "
-                                + order.getId()
-                                + ". Expected invoice total: "
-                                + expectedTotal
-                                + ", stored total: "
-                                + total
-                );
+                        "Financial totals do not reconcile for order " + order.getId()
+                                + ". Expected invoice total: " + expectedTotal
+                                + ", stored total: " + total);
             }
 
             BigDecimal taxComponents = money(cgst.add(sgst).add(igst));
@@ -246,16 +209,10 @@ public class ReportServiceImpl implements ReportService {
             if (taxComponents.compareTo(tax) != 0) {
                 missingGstBreakdownOrders++;
 
-                log.warn(
-                        "GST breakdown does not reconcile for order {}. "
+                log.warn("GST breakdown does not reconcile for order {}. "
                                 + "Stored tax={}, CGST={}, SGST={}, IGST={}. "
                                 + "Check or backfill this historical record.",
-                        order.getId(),
-                        tax,
-                        cgst,
-                        sgst,
-                        igst
-                );
+                        order.getId(), tax, cgst, sgst, igst);
             }
 
             grossSales = grossSales.add(subtotal);
@@ -272,8 +229,7 @@ public class ReportServiceImpl implements ReportService {
             validOrders++;
         }
 
-        ReportDto.RevenueSummary summary =
-                new ReportDto.RevenueSummary();
+        ReportDto.RevenueSummary summary = new ReportDto.RevenueSummary();
 
         summary.setGrossSales(money(grossSales));
         summary.setTotalDiscount(money(discounts));
@@ -295,19 +251,11 @@ public class ReportServiceImpl implements ReportService {
         summary.setTo(to);
         summary.setPeriod(period);
 
-        log.info(
-                "Revenue report built: period={}, from={}, to={}, "
-                        + "orders={}, taxableSales={}, tax={}, invoiceValue={}, "
-                        + "ordersWithGstBreakdownMismatch={}",
-                period,
-                from,
-                to,
-                validOrders,
-                money(taxableSales),
-                money(totalTax),
-                money(totalInvoiceValue),
-                missingGstBreakdownOrders
-        );
+        log.info("Revenue report built: period={}, from={}, to={}, orders={}, taxableSales={}, tax={}, "
+                        + "invoiceValue={}, ordersWithGstBreakdownMismatch={}",
+                period, from, to, validOrders,
+                money(taxableSales), money(totalTax), money(totalInvoiceValue),
+                missingGstBreakdownOrders);
 
         return summary;
     }
