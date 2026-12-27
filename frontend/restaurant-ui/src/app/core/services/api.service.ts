@@ -10,10 +10,12 @@ import {
   DashboardSummary, RevenueSummary,
   ActivityLog,
   InventoryCostSummary, ConsumeRequest,
-  InventoryTransactionResponse
+  InventoryTransactionResponse,
+  PaymentStatusResponse,
+  PaymentQrResponse
 } from '../models/model';
-import { environment } from '../../../environments/environment.production';
-// import { environment } from '../../../environments/environment';
+// import { environment } from '../../../environments/environment.production';
+import { environment } from '../../../environments/environment';
 
 // const API = 'http://localhost:8080/api';
 const API = `${environment.apiBaseUrl}/api`;
@@ -310,6 +312,24 @@ export class OtpService {
     return this.http.post(`${API}/otp/verify`, { email, otp }, { responseType: 'text' });
   }
 }
+
+// ── Payment Service ───────────────────────────────────────────────────────────
+
+@Injectable({ providedIn: 'root' })
+export class PaymentService {
+  private http = inject(HttpClient);
+  private BASE = `${API}/payments`;
+
+  createQr(orderId: number): Observable<PaymentQrResponse> {
+    return this.http.post<PaymentQrResponse>(`${this.BASE}/orders/${orderId}/qr`, {});
+  }
+
+  getStatus(orderId: number): Observable<PaymentStatusResponse> {
+    return this.http.get<PaymentStatusResponse>(`${this.BASE}/orders/${orderId}/status`);
+  }
+}
+
+
 // Need to implment S3 for the food and inventory images.
 
 // const API =

@@ -171,7 +171,7 @@ export interface CostSummaryResponse {
 // ── Orders ────────────────────────────────────────────────
 
 export type OrderStatus =
-  'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SERVED' | 'BILLED' | 'CANCELLED';
+  'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'SERVED' | 'BILLED' | 'PAID' |'CANCELLED';
 
 export interface OrderItemRequest {
   menuItemId: number;
@@ -329,4 +329,33 @@ export interface PageMeta {
   page: number;
   size: number;
   total: number;
+}
+
+
+// ── payment ───────────────────────────────────────────────
+
+export type PaymentStatus = 'CREATED' | 'PAID' | 'EXPIRED' | 'CANCELLED';
+
+export interface PaymentQrResponse {
+  paymentId: number;
+  orderId: number;
+  amount: number;
+  currency: string;
+  qrImage: string | null;
+  paymentUrl: string | null;
+  expiresAt: string;
+  status: PaymentStatus;
+}
+
+export interface PaymentStatusResponse {
+  orderId: number;
+  orderStatus: string;
+  paymentStatus: PaymentStatus | null;
+  amount: number | null;
+  currency: string | null;
+  paymentUrl: string | null;
+  expiresAt: string | null;
+  paidAt: string | null;
+  razorpayPaymentId: string | null;
+  paid: boolean;
 }

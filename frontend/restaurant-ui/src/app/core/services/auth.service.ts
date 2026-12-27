@@ -7,8 +7,8 @@ import {
   ForgotPasswordRequest, ResetPasswordRequest,
   ChangePasswordRequest, UserRole
 } from '../models/model';
-import { environment } from '../../../environments/environment.production';
-// import { environment } from '../../../environments/environment';
+// import { environment } from '../../../environments/environment.production';
+import { environment } from '../../../environments/environment';
 
 
 // const BASE = `${environment.apiBaseUrl}/api/auth`;

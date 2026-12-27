@@ -38,6 +38,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/orders/order-detail/order-detail.component').then(m => m.OrderDetailComponent)
       },
       {
+        path: 'orders/:id/pay',
+        loadComponent: () => import('./features/orders/payment-qr/payment-qr.component').then(m => m.PaymentQrComponent)
+      },
+      {
         path: 'inventory',
         canActivate: [roleGuard('SUPER_ADMIN', 'ADMIN')],
         loadComponent: () => import('./features/inventory/inventory.component').then(m => m.InventoryComponent)

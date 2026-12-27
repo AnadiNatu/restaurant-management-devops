@@ -48,6 +48,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/**",
                                 "/api/otp/**",
+                                "/api/payments/webhook",
                                 "/actuator/health",
                                 "/uploads/**"
                         ).permitAll()
@@ -59,16 +60,19 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasAnyRole("SUPER_ADMIN", "ADMIN")
 
                         // ── Menu management (Admin & Super Admin write; Employee read) ──
-                        .requestMatchers("GET", "/api/menu/**").hasAnyRole("SUPER_ADMIN", "ADMIN", "EMPLOYEE")
+                        .requestMatchers(HttpMethod.GET, "/api/menu/**").hasAnyRole("SUPER_ADMIN", "ADMIN", "EMPLOYEE")
                         .requestMatchers("/api/menu/**").hasAnyRole("SUPER_ADMIN", "ADMIN")
 
                         // ── Inventory (Admin & Super Admin write; Employee read) ──
-                        .requestMatchers(HttpMethod.GET ,"/api/inventory/**").hasAnyRole("SUPER_ADMIN", "ADMIN", "EMPLOYEE")
+                        .requestMatchers(HttpMethod.GET, "/api/inventory/**").hasAnyRole("SUPER_ADMIN", "ADMIN", "EMPLOYEE")
                         .requestMatchers("/api/inventory/**").hasAnyRole("SUPER_ADMIN", "ADMIN")
 
                         // ── Orders (all roles can create/view; admin can cancel/override) ──
                         .requestMatchers("/api/orders/admin/**").hasAnyRole("SUPER_ADMIN", "ADMIN")
                         .requestMatchers("/api/orders/**").hasAnyRole("SUPER_ADMIN", "ADMIN", "EMPLOYEE")
+
+                        // ── Payments (QR + status for all roles; webhook is public above) ──
+                        .requestMatchers("/api/payments/**").hasAnyRole("SUPER_ADMIN", "ADMIN", "EMPLOYEE")
 
                         // ── Customers (all roles can view/create) ─────────────
                         .requestMatchers("/api/customers/**").hasAnyRole("SUPER_ADMIN", "ADMIN", "EMPLOYEE")
